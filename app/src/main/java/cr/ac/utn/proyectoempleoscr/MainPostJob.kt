@@ -1,14 +1,11 @@
 package cr.ac.utn.proyectoempleoscr
 
-import Controller.JobController
-import Entity.Job
 import Util.Util
-import android.app.Activity
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Base64
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.Button
@@ -21,13 +18,16 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.textfield.TextInputEditText
+import cr.ac.utn.proyectoempleoscr.data.model.JobApi
+import cr.ac.utn.proyectoempleoscr.data.remote.RetrofitClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 class MainPostJob : AppCompatActivity() {
 
-    private lateinit var jobController: JobController
-    private var isEditMode: Boolean = false
-
-    private lateinit var inputJobId: TextInputEditText
     private lateinit var inputPosition: TextInputEditText
     private lateinit var inputCompany: TextInputEditText
     private lateinit var inputUbi: TextInputEditText
@@ -43,15 +43,14 @@ class MainPostJob : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main_post_job)
+
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
 
-        jobController = JobController(this)
-
-        inputJobId = findViewById(R.id.inputJobId)
+        // Views
         inputPosition = findViewById(R.id.inputPosition)
         inputCompany = findViewById(R.id.inputCompany)
         inputUbi = findViewById(R.id.inputUbi)
@@ -63,149 +62,79 @@ class MainPostJob : AppCompatActivity() {
         inputEmail = findViewById(R.id.inputEmail)
         imgLogo = findViewById(R.id.imgLogo)
 
-        val jornadas = listOf(
-            "Tiempo completo",
-            "Medio tiempo",
-            "Por horas",
-            "Temporal"
+        // Jornada dropdown
+        val jornadas = listOf("Tiempo completo", "Medio tiempo", "Por horas", "Temporal")
+        inputJornada.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, jornadas))
+
+        // Botones
+        findViewById<ImageButton>(R.id.btnSelectLogo).setOnClickListener { takePhoto() }
+        findViewById<ImageButton>(R.id.btnVolver).setOnClickListener { Util.openActivity(this, MainJobs::class.java) }
+        findViewById<Button>(R.id.btnCancelar).setOnClickListener { Util.openActivity(this, MainJobs::class.java) }
+        findViewById<Button>(R.id.btnPublish).setOnClickListener { publicarEmpleo() }
+    }
+
+    private fun publicarEmpleo() {
+        val puesto = inputPosition.text.toString().trim()
+        val empresa = inputCompany.text.toString().trim()
+        val ubicacion = inputUbi.text.toString().trim()
+        val modalidad = inputModality.text.toString().trim()
+        val jornada = inputJornada.text.toString().trim()
+        val descripcion = inputDescription.text.toString().trim()
+        val requisitos = inputRequirements.text.toString().trim()
+        val telefono = inputPhone.text.toString().trim()
+        val correo = inputEmail.text.toString().trim()
+
+        if (puesto.isEmpty() || empresa.isEmpty() || ubicacion.isEmpty() || descripcion.isEmpty() || imgLogo.drawable == null) {
+            Toast.makeText(this, "Completa los campos obligatorios y agrega un logo", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        // Convertir logo a base64
+        val bitmap = (imgLogo.drawable as BitmapDrawable).bitmap
+        val baos = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, baos)
+        val logoBase64 = Base64.encodeToString(baos.toByteArray(), Base64.DEFAULT)
+
+        val nuevoEmpleo = JobApi(
+            puesto = puesto,
+            nombreEmpresa = empresa,
+            ubicacion = ubicacion,
+            modalidad = modalidad.ifEmpty { "Presencial" },
+            jornadaLaboral = jornada.ifEmpty { "Tiempo completo" },
+            descripcion = descripcion,
+            requisitos = requisitos,
+            numeroTelefono = telefono,
+            correo = correo,
+            salario = "No especificado",
         )
-        val adapterJornada = ArrayAdapter(
-            this,
-            android.R.layout.simple_list_item_1,
-            jornadas
-        )
-        inputJornada.setAdapter(adapterJornada)
 
-        val btnSelectLogo = findViewById<ImageButton>(R.id.btnSelectLogo)
-        btnSelectLogo.setOnClickListener {
-            takePhoto()
-        }
-
-        val btnVolver = findViewById<ImageButton>(R.id.btnVolver)
-        btnVolver.setOnClickListener {
-            Util.openActivity(this, MainJobs::class.java)
-        }
-
-        val btnCanc = findViewById<Button>(R.id.btnCancelar)
-        btnCanc.setOnClickListener {
-            Util.openActivity(this, MainJobs::class.java)
-        }
-
-        val btnPublish = findViewById<Button>(R.id.btnPublish)
-        btnPublish.setOnClickListener {
-            saveJob()
-        }
-    }
-
-    private fun isValidatedData(): Boolean {
-        return inputJobId.text?.trim()?.isNotEmpty() == true &&
-                inputPosition.text?.trim()?.isNotEmpty() == true &&
-                inputCompany.text?.trim()?.isNotEmpty() == true &&
-                inputUbi.text?.trim()?.isNotEmpty() == true &&
-                inputModality.text?.trim()?.isNotEmpty() == true &&
-                inputJornada.text?.trim()?.isNotEmpty() == true &&
-                inputDescription.text?.trim()?.isNotEmpty() == true &&
-                inputRequirements.text?.trim()?.isNotEmpty() == true &&
-                inputPhone.text?.trim()?.isNotEmpty() == true &&
-                inputEmail.text?.trim()?.isNotEmpty() == true &&
-                imgLogo.drawable != null
-    }
-
-    private fun cleanScreen() {
-        isEditMode = false
-        inputJobId.setText("")
-        inputPosition.setText("")
-        inputCompany.setText("")
-        inputUbi.setText("")
-        inputModality.setText("")
-        inputJornada.setText("")
-        inputDescription.setText("")
-        inputRequirements.setText("")
-        inputPhone.setText("")
-        inputEmail.setText("")
-        imgLogo.setImageDrawable(null)
-    }
-
-    private fun saveJob() {
-        try {
-            if (isValidatedData()) {
-                val id = inputJobId.text.toString().trim()
-                val existing = jobController.getById(id)
-
-                if (existing != null && !isEditMode) {
-                    Toast.makeText(this, R.string.MsgDuplicateData, Toast.LENGTH_LONG).show()
-                } else {
-                    val logoBitmap = (imgLogo.drawable as BitmapDrawable).bitmap
-
-                    val job = Job(
-                        id = id,
-                        puesto = inputPosition.text.toString().trim(),
-                        nombreEmpresa = inputCompany.text.toString().trim(),
-                        ubicacion = inputUbi.text.toString().trim(),
-                        modalidad = inputModality.text.toString().trim(),
-                        jornadaLaboral = inputJornada.text.toString().trim(),
-                        descripcion = inputDescription.text.toString().trim(),
-                        requisitos = inputRequirements.text.toString().trim(),
-                        logoEmpresa = logoBitmap,
-                        numeroTelefono = inputPhone.text.toString().trim(),
-                        correo = inputEmail.text.toString().trim()
-                    )
-
-                    if (!isEditMode) {
-                        jobController.addJob(job)
-                    } else {
-                        jobController.updateJob(job)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val response = RetrofitClient.api.createJob(nuevoEmpleo)
+                if (response.isSuccessful) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@MainPostJob, "¡Empleo publicado con éxito!", Toast.LENGTH_LONG).show()
+                        finish()
                     }
-
-                    cleanScreen()
-                    Toast.makeText(this, getString(R.string.SuccessMessage), Toast.LENGTH_LONG).show()
-                    Util.openActivity(this, MainJobs::class.java)
+                } else {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@MainPostJob, "Error del servidor", Toast.LENGTH_SHORT).show()
+                    }
                 }
-            } else {
-                Toast.makeText(this, R.string.MsgMissingData, Toast.LENGTH_LONG).show()
-            }
-        } catch (e: Exception) {
-            Toast.makeText(this, e.message ?: "Error", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun deleteJob() {
-        try {
-            val id = inputJobId.text.toString().trim()
-            if (id.isNotEmpty()) {
-                jobController.removeJob(id)
-                cleanScreen()
-                Toast.makeText(this, R.string.MsgDeleteSucess, Toast.LENGTH_LONG).show()
-            }
-        } catch (e: Exception) {
-            Toast.makeText(this, e.message ?: "Error", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private val cameraPreviewLauncher =
-        registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap: Bitmap? ->
-            if (bitmap != null) {
-                imgLogo.setImageBitmap(bitmap)
-            }
-        }
-
-    private val selectImageLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                val data: Intent? = result.data
-                data?.data?.let { imageUri ->
-                    imgLogo.setImageURI(imageUri)
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainPostJob, "Sin conexión: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }
+    }
+
+    // Cámara
+    private val cameraPreviewLauncher = registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        bitmap?.let { imgLogo.setImageBitmap(it) }
+    }
 
     private fun takePhoto() {
         cameraPreviewLauncher.launch(null)
-    }
-
-    private fun selectPhoto() {
-        val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.INTERNAL_CONTENT_URI)
-        intent.type = "image/*"
-        selectImageLauncher.launch(intent)
     }
 }

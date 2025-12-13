@@ -1,7 +1,6 @@
 package cr.ac.utn.proyectoempleoscr
 
 import Entity.Job
-//import android.R
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -10,9 +9,14 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
 class JobListAdapter(
-    private var itemList: List<Job>,
-    private val itemClickListener: OnJobClickListener
+    private val listener: OnJobClickListener
 ) : RecyclerView.Adapter<JobListAdapter.CustomViewHolder>() {
+
+    var itemList: List<Job> = emptyList()
+        set(value) {
+            field = value
+            notifyDataSetChanged()
+        }
 
     interface OnJobClickListener {
         fun onItemClicked(job: Job)
@@ -20,18 +24,22 @@ class JobListAdapter(
 
     class CustomViewHolder(view: View) : RecyclerView.ViewHolder(view) {
 
-        var imgLogo: ImageView = view.findViewById(R.id.imgLogo_recycler)
-        var txtPosition: TextView = view.findViewById(R.id.txtPosition_recycler)
-        var txtJobID: TextView = view.findViewById(R.id.txtID_recycler)
-        var txtModalidadJornada: TextView = view.findViewById(R.id.txtModalidadJornada)
-        var txtResumen: TextView = view.findViewById(R.id.txtResumen)
+        private val imgLogo: ImageView = view.findViewById(R.id.imgLogo_recycler)
+        private val txtPosition: TextView = view.findViewById(R.id.txtPosition_recycler)
+        private val txtJobID: TextView = view.findViewById(R.id.txtID_recycler)
+        private val txtModalidadJornada: TextView = view.findViewById(R.id.txtModalidadJornada)
+        private val txtResumen: TextView = view.findViewById(R.id.txtResumen)
 
         fun bind(item: Job, clickListener: OnJobClickListener) {
             txtPosition.text = item.Puesto
             txtJobID.text = item.ID
             txtModalidadJornada.text = "${item.Modalidad} · ${item.JornadaLaboral}"
             txtResumen.text = item.Descripcion
-            imgLogo.setImageBitmap(item.LogoEmpresa)
+
+            // Solo setear imagen si no es null
+            item.LogoEmpresa?.let {
+                imgLogo.setImageBitmap(it)
+            }
 
             itemView.setOnClickListener {
                 clickListener.onItemClicked(item)
@@ -47,10 +55,8 @@ class JobListAdapter(
 
     override fun onBindViewHolder(holder: CustomViewHolder, position: Int) {
         val item = itemList[position]
-        holder.bind(item, itemClickListener)
+        holder.bind(item, listener)
     }
 
-    override fun getItemCount(): Int {
-        return itemList.size
-    }
+    override fun getItemCount(): Int = itemList.size
 }
