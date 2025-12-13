@@ -13,17 +13,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.textfield.TextInputEditText
 import cr.ac.utn.proyectoempleoscr.data.model.JobApi
 import cr.ac.utn.proyectoempleoscr.data.remote.RetrofitClient
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainPostJob : AppCompatActivity() {
 
-    // Campos del formulario
     private lateinit var inputPosition: TextInputEditText
     private lateinit var inputCompany: TextInputEditText
     private lateinit var inputUbi: TextInputEditText
@@ -40,14 +39,12 @@ class MainPostJob : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main_post_job)
 
-        // Ajuste de padding con barras del sistema
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
 
-        // Referencias a views
         inputPosition = findViewById(R.id.inputPosition)
         inputCompany = findViewById(R.id.inputCompany)
         inputUbi = findViewById(R.id.inputUbi)
@@ -59,22 +56,25 @@ class MainPostJob : AppCompatActivity() {
         inputEmail = findViewById(R.id.inputEmail)
         imgLogo = findViewById(R.id.imgLogo)
 
-        // Dropdown de jornada
         val jornadas = listOf("Tiempo completo", "Medio tiempo", "Por horas", "Temporal")
         inputJornada.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, jornadas))
 
-        // Acciones de botones
         findViewById<ImageButton>(R.id.btnSelectLogo).setOnClickListener { takePhoto() }
 
-        // Volver/Cancelar: regresan a la pantalla anterior (sin abrir otra Activity)
-        findViewById<ImageButton>(R.id.btnVolver).setOnClickListener { finish() }
-        findViewById<Button>(R.id.btnCancelar).setOnClickListener { finish() }
+        // Importante: NO abrir otra Activity aquí, solo cerrar y volver
+        findViewById<ImageButton>(R.id.btnVolver).setOnClickListener {
+            setResult(RESULT_CANCELED)
+            finish()
+        }
 
-        // Publicar
+        findViewById<Button>(R.id.btnCancelar).setOnClickListener {
+            setResult(RESULT_CANCELED)
+            finish()
+        }
+
         findViewById<Button>(R.id.btnPublish).setOnClickListener { publicarEmpleo() }
     }
 
-    // Envía el empleo al backend (POST /empleos). Si todo sale bien, devuelve RESULT_OK para refrescar el listado.
     private fun publicarEmpleo() {
         val puesto = inputPosition.text.toString().trim()
         val empresa = inputCompany.text.toString().trim()
@@ -101,37 +101,36 @@ class MainPostJob : AppCompatActivity() {
             requisitos = requisitos,
             numeroTelefono = telefono,
             correo = correo,
-            salario = "No especificado",
+            salario = "No especificado"
         )
 
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch {
             try {
-                val response = RetrofitClient.api.createJob(nuevoEmpleo)
+                val response = withContext(Dispatchers.IO) {
+                    RetrofitClient.api.createJob(nuevoEmpleo)
+                }
 
                 if (response.isSuccessful) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(this@MainPostJob, "¡Empleo publicado con éxito!", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainPostJob, "¡Empleo publicado con éxito!", Toast.LENGTH_LONG).show()
 
-                        // Esto hace que JobListActivity recargue cuando vuelva
-                        setResult(RESULT_OK, Intent().apply {
-                            putExtra("CREATED_JOB_ID", response.body()?.id ?: "")
-                        })
-                        finish()
-                    }
+                    // Esto es lo que activa el refresco en MainJobs
+                    setResult(RESULT_OK, Intent().apply {
+                        putExtra("CREATED_JOB_ID", response.body()?.id ?: "")
+                    })
+                    finish()
                 } else {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(this@MainPostJob, "Error del servidor", Toast.LENGTH_SHORT).show()
-                    }
+                    Toast.makeText(
+                        this@MainPostJob,
+                        "Error del servidor (${response.code()})",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@MainPostJob, "Sin conexión: ${e.message}", Toast.LENGTH_LONG).show()
-                }
+                Toast.makeText(this@MainPostJob, "Sin conexión: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
 
-    // Cámara: toma una foto rápida y la coloca en el ImageView
     private val cameraPreviewLauncher =
         registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
             bitmap?.let { imgLogo.setImageBitmap(it) }
