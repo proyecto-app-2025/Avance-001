@@ -12,6 +12,7 @@ class JobListAdapter(
     private val listener: OnJobClickListener
 ) : RecyclerView.Adapter<JobListAdapter.CustomViewHolder>() {
 
+    // Lista que usa el RecyclerView. Al actualizarla, se refresca la vista.
     var itemList: List<Job> = emptyList()
         set(value) {
             field = value
@@ -30,20 +31,17 @@ class JobListAdapter(
         private val txtModalidadJornada: TextView = view.findViewById(R.id.txtModalidadJornada)
         private val txtResumen: TextView = view.findViewById(R.id.txtResumen)
 
+        // Asigna los valores del empleo al layout de cada item y configura el click.
         fun bind(item: Job, clickListener: OnJobClickListener) {
             txtPosition.text = item.Puesto
             txtJobID.text = item.ID
             txtModalidadJornada.text = "${item.Modalidad} · ${item.JornadaLaboral}"
             txtResumen.text = item.Descripcion
 
-            // Solo setear imagen si no es null
-            item.LogoEmpresa?.let {
-                imgLogo.setImageBitmap(it)
-            }
+            // Muestra el logo (en tu caso, por defecto llega un bitmap “vacío”).
+            imgLogo.setImageBitmap(item.LogoEmpresa)
 
-            itemView.setOnClickListener {
-                clickListener.onItemClicked(item)
-            }
+            itemView.setOnClickListener { clickListener.onItemClicked(item) }
         }
     }
 
@@ -54,8 +52,7 @@ class JobListAdapter(
     }
 
     override fun onBindViewHolder(holder: CustomViewHolder, position: Int) {
-        val item = itemList[position]
-        holder.bind(item, listener)
+        holder.bind(itemList[position], listener)
     }
 
     override fun getItemCount(): Int = itemList.size

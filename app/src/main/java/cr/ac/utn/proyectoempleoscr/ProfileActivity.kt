@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
-import android.view.View
 import android.widget.DatePicker
 import android.widget.ImageButton
 import android.widget.Toast
@@ -16,12 +15,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import java.time.LocalDate
 import java.util.Calendar
 
 class ProfileActivity : AppCompatActivity(), DatePickerDialog.OnDateSetListener {
 
+    // Campos del formulario
     private lateinit var TextID: TextInputEditText
     private lateinit var TextName: TextInputEditText
     private lateinit var TextFLastName: TextInputEditText
@@ -29,9 +30,16 @@ class ProfileActivity : AppCompatActivity(), DatePickerDialog.OnDateSetListener 
     private lateinit var TextEmail: TextInputEditText
     private lateinit var TextPhone: TextInputEditText
     private lateinit var TextBirthdate: TextInputEditText
+
+    // Botón “Guardar perfil”
+    private lateinit var btnSaveProfile: MaterialButton
+
+    // Fecha seleccionada (DatePicker)
     private var day: Int = 0
-    private var month: Int = 0
+    private var month: Int = 0 // 0..11
     private var year: Int = 0
+
+    // Controla si se está editando un perfil ya existente
     private var IsEditMode: Boolean = false
 
     private lateinit var profileController: ProfileController
@@ -50,27 +58,38 @@ class ProfileActivity : AppCompatActivity(), DatePickerDialog.OnDateSetListener 
 
         profileController = ProfileController(this)
 
-        TextID        = findViewById(R.id.TextID_profile)
-        TextName      = findViewById(R.id.TextName_profile)
+        // Referencias a views
+        TextID = findViewById(R.id.TextID_profile)
+        TextName = findViewById(R.id.TextName_profile)
         TextFLastName = findViewById(R.id.TextFLastName_profile)
         TextSLastName = findViewById(R.id.TextSLastName_profile)
-        TextEmail     = findViewById(R.id.TextEmail_profile)
-        TextPhone     = findViewById(R.id.TextPhone_profile)
+        TextEmail = findViewById(R.id.TextEmail_profile)
+        TextPhone = findViewById(R.id.TextPhone_profile)
         TextBirthdate = findViewById(R.id.TextBirthdate_profile)
+
+        btnSaveProfile = findViewById(R.id.btnSaveProfile)
 
         ResetDate()
 
-        val btnAtras = findViewById<ImageButton?>(R.id.btnVolver)
-        btnAtras.setOnClickListener(View.OnClickListener{ view ->
-            Util.openActivity(this, MainJobs::class.java)
-        })
+        // Volver
+        findViewById<ImageButton>(R.id.btnVolver).setOnClickListener { finish() }
 
-        val btnSearch = findViewById<ImageButton?>(R.id.btnSearch_profile)
-        btnSearch?.setOnClickListener {
+        // Buscar por ID
+        findViewById<ImageButton?>(R.id.btnSearch_profile)?.setOnClickListener {
             searchProfile(TextID.text?.trim().toString())
         }
 
+        // Selección de fecha
         TextBirthdate.setOnClickListener { showDatePickerDialog() }
+
+        // Guardar desde el botón del layout
+        btnSaveProfile.setOnClickListener {
+            if (IsEditMode) {
+                Util.showDialogCondition(this, getString(R.string.TextSaveQuestion)) { savePerson() }
+            } else {
+                savePerson()
+            }
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -85,18 +104,14 @@ class ProfileActivity : AppCompatActivity(), DatePickerDialog.OnDateSetListener 
         return when (item.itemId) {
             R.id.menuSave -> {
                 if (IsEditMode) {
-                    Util.showDialogCondition(
-                        this, getString(R.string.TextSaveQuestion)
-                    ) { savePerson() }
+                    Util.showDialogCondition(this, getString(R.string.TextSaveQuestion)) { savePerson() }
                 } else {
                     savePerson()
                 }
                 true
             }
             R.id.menuDelete -> {
-                Util.showDialogCondition(
-                    this, getString(R.string.TextDeleteQuestion)
-                ) { deletePerson() }
+                Util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) { deletePerson() }
                 true
             }
             R.id.menuCancel -> {
@@ -107,6 +122,7 @@ class ProfileActivity : AppCompatActivity(), DatePickerDialog.OnDateSetListener 
         }
     }
 
+    // Formato dd/MM/yyyy para mostrar en el input
     private fun getDateString(dayValue: Int, monthValueOneBased: Int, yearValue: Int): String {
         val d = if (dayValue < 10) "0$dayValue" else "$dayValue"
         val m = if (monthValueOneBased < 10) "0$monthValueOneBased" else "$monthValueOneBased"
@@ -122,22 +138,23 @@ class ProfileActivity : AppCompatActivity(), DatePickerDialog.OnDateSetListener 
 
     private fun ResetDate() {
         val calendar = Calendar.getInstance()
-        year  = calendar.get(Calendar.YEAR)
-        month = calendar.get(Calendar.MONTH)       // 0..11
-        day   = calendar.get(Calendar.DAY_OF_MONTH)
+        year = calendar.get(Calendar.YEAR)
+        month = calendar.get(Calendar.MONTH)
+        day = calendar.get(Calendar.DAY_OF_MONTH)
     }
 
     private fun showDatePickerDialog() {
-        val datePickerDialog = DatePickerDialog(this, this, year, month, day)
-        datePickerDialog.show()
+        DatePickerDialog(this, this, year, month, day).show()
     }
 
+    // Carga un perfil por ID y activa modo edición si existe
     private fun searchProfile(id: String) {
         try {
             val profile = profileController.getById(id)
             if (profile != null) {
                 IsEditMode = true
                 TextID.isEnabled = false
+
                 TextName.setText(profile.Name)
                 TextFLastName.setText(profile.FirstLastName)
                 TextSLastName.setText(profile.SecondLastName)
@@ -160,9 +177,11 @@ class ProfileActivity : AppCompatActivity(), DatePickerDialog.OnDateSetListener 
         }
     }
 
+    // Limpia pantalla y vuelve a modo “crear”
     private fun cleanScreen() {
         IsEditMode = false
         ResetDate()
+
         TextID.isEnabled = true
         TextID.setText("")
         TextName.setText("")
@@ -171,6 +190,7 @@ class ProfileActivity : AppCompatActivity(), DatePickerDialog.OnDateSetListener 
         TextEmail.setText("")
         TextPhone.setText("")
         TextBirthdate.setText("")
+
         if (::menuitemDelete.isInitialized) menuitemDelete.isVisible = false
         invalidateOptionsMenu()
     }
@@ -186,34 +206,38 @@ class ProfileActivity : AppCompatActivity(), DatePickerDialog.OnDateSetListener 
                 && phoneOk
     }
 
+    // Guarda nuevo perfil o actualiza si está en modo edición
     private fun savePerson() {
         try {
-            if (isValidationData()) {
-                val exists = profileController.getById(TextID.text.toString()) != null
-                if (exists && !IsEditMode) {
-                    Toast.makeText(this, R.string.MsgDuplicateData, Toast.LENGTH_LONG).show()
-                    return
-                }
-
-                val profile = Profile().apply {
-                    ID = TextID.text.toString()
-                    Name = TextName.text.toString()
-                    FirstLastName = TextFLastName.text.toString()
-                    SecondLastName = TextSLastName.text.toString()
-                    Email = TextEmail.text.toString()
-                    Phone = TextPhone.text.toString().toInt()
-                }
-
-                if (!IsEditMode)
-                    profileController.addProfile(profile)
-                else
-                    profileController.updateProfile(profile)
-
-                cleanScreen()
-                Toast.makeText(this, R.string.MsgSaveSuccess, Toast.LENGTH_LONG).show()
-            } else {
+            if (!isValidationData()) {
                 Toast.makeText(this, R.string.MsgMissingData, Toast.LENGTH_LONG).show()
+                return
             }
+
+            val exists = profileController.getById(TextID.text.toString()) != null
+            if (exists && !IsEditMode) {
+                Toast.makeText(this, R.string.MsgDuplicateData, Toast.LENGTH_LONG).show()
+                return
+            }
+
+            val birthDate = LocalDate.of(year, month + 1, day)
+
+            val profile = Profile().apply {
+                ID = TextID.text.toString()
+                Name = TextName.text.toString()
+                FirstLastName = TextFLastName.text.toString()
+                SecondLastName = TextSLastName.text.toString()
+                Email = TextEmail.text.toString()
+                Phone = TextPhone.text.toString().toInt()
+                BirthDate = birthDate
+            }
+
+            if (!IsEditMode) profileController.addProfile(profile)
+            else profileController.updateProfile(profile)
+
+            cleanScreen()
+            Toast.makeText(this, R.string.MsgSaveSuccess, Toast.LENGTH_LONG).show()
+
         } catch (e: Exception) {
             Toast.makeText(this, e.message ?: "Error", Toast.LENGTH_LONG).show()
         }

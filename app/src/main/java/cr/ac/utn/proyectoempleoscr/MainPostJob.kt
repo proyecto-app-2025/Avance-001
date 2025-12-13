@@ -1,11 +1,7 @@
 package cr.ac.utn.proyectoempleoscr
 
-import Util.Util
-import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
+import android.content.Intent
 import android.os.Bundle
-import android.provider.MediaStore
-import android.util.Base64
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.Button
@@ -24,10 +20,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 class MainPostJob : AppCompatActivity() {
 
+    // Campos del formulario
     private lateinit var inputPosition: TextInputEditText
     private lateinit var inputCompany: TextInputEditText
     private lateinit var inputUbi: TextInputEditText
@@ -44,13 +40,14 @@ class MainPostJob : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main_post_job)
 
+        // Ajuste de padding con barras del sistema
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
 
-        // Views
+        // Referencias a views
         inputPosition = findViewById(R.id.inputPosition)
         inputCompany = findViewById(R.id.inputCompany)
         inputUbi = findViewById(R.id.inputUbi)
@@ -62,17 +59,22 @@ class MainPostJob : AppCompatActivity() {
         inputEmail = findViewById(R.id.inputEmail)
         imgLogo = findViewById(R.id.imgLogo)
 
-        // Jornada dropdown
+        // Dropdown de jornada
         val jornadas = listOf("Tiempo completo", "Medio tiempo", "Por horas", "Temporal")
         inputJornada.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, jornadas))
 
-        // Botones
+        // Acciones de botones
         findViewById<ImageButton>(R.id.btnSelectLogo).setOnClickListener { takePhoto() }
-        findViewById<ImageButton>(R.id.btnVolver).setOnClickListener { Util.openActivity(this, MainJobs::class.java) }
-        findViewById<Button>(R.id.btnCancelar).setOnClickListener { Util.openActivity(this, MainJobs::class.java) }
+
+        // Volver/Cancelar: regresan a la pantalla anterior (sin abrir otra Activity)
+        findViewById<ImageButton>(R.id.btnVolver).setOnClickListener { finish() }
+        findViewById<Button>(R.id.btnCancelar).setOnClickListener { finish() }
+
+        // Publicar
         findViewById<Button>(R.id.btnPublish).setOnClickListener { publicarEmpleo() }
     }
 
+    // Envía el empleo al backend (POST /empleos). Si todo sale bien, devuelve RESULT_OK para refrescar el listado.
     private fun publicarEmpleo() {
         val puesto = inputPosition.text.toString().trim()
         val empresa = inputCompany.text.toString().trim()
@@ -88,12 +90,6 @@ class MainPostJob : AppCompatActivity() {
             Toast.makeText(this, "Completa los campos obligatorios y agrega un logo", Toast.LENGTH_LONG).show()
             return
         }
-
-        // Convertir logo a base64
-        val bitmap = (imgLogo.drawable as BitmapDrawable).bitmap
-        val baos = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, baos)
-        val logoBase64 = Base64.encodeToString(baos.toByteArray(), Base64.DEFAULT)
 
         val nuevoEmpleo = JobApi(
             puesto = puesto,
@@ -111,9 +107,15 @@ class MainPostJob : AppCompatActivity() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val response = RetrofitClient.api.createJob(nuevoEmpleo)
+
                 if (response.isSuccessful) {
                     withContext(Dispatchers.Main) {
                         Toast.makeText(this@MainPostJob, "¡Empleo publicado con éxito!", Toast.LENGTH_LONG).show()
+
+                        // Esto hace que JobListActivity recargue cuando vuelva
+                        setResult(RESULT_OK, Intent().apply {
+                            putExtra("CREATED_JOB_ID", response.body()?.id ?: "")
+                        })
                         finish()
                     }
                 } else {
@@ -129,10 +131,11 @@ class MainPostJob : AppCompatActivity() {
         }
     }
 
-    // Cámara
-    private val cameraPreviewLauncher = registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
-        bitmap?.let { imgLogo.setImageBitmap(it) }
-    }
+    // Cámara: toma una foto rápida y la coloca en el ImageView
+    private val cameraPreviewLauncher =
+        registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+            bitmap?.let { imgLogo.setImageBitmap(it) }
+        }
 
     private fun takePhoto() {
         cameraPreviewLauncher.launch(null)

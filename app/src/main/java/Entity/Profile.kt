@@ -3,6 +3,8 @@ package Entity
 import android.graphics.Bitmap
 import java.time.LocalDate
 
+// Entidad Profile: representa el perfil del usuario en la app.
+// Se usa para guardar/consultar datos básicos como nombre, correo, teléfono y fecha de nacimiento.
 class Profile() {
 
     private var id: String = ""
@@ -14,7 +16,7 @@ class Profile() {
     private lateinit var birthDate: LocalDate
     private var photo: Bitmap? = null
 
-    // Secondary constructor
+    // Constructor secundario para crear el perfil con datos de una vez.
     constructor(
         id: String,
         name: String,
@@ -35,7 +37,7 @@ class Profile() {
         this.photo = photo
     }
 
-    // Public properties (PascalCase)
+    // Propiedades públicas para acceder a los valores privados.
     var ID: String
         get() = id
         set(value) { id = value }
@@ -64,11 +66,11 @@ class Profile() {
         get() = birthDate
         set(value) { birthDate = value }
 
+    // Foto opcional: si no se toma/selecciona, puede quedar en null.
     var Photo: Bitmap?
         get() = photo
         set(value) { photo = value }
 
-    // Utilities
+    // Devuelve el nombre completo con los dos apellidos.
     fun FullName(): String = "$name $firstLastName $secondLastName"
-
 }

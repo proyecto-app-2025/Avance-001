@@ -2,7 +2,10 @@ package Entity
 
 import android.graphics.Bitmap
 
+// Entidad Job: representa un empleo dentro de la app.
+// Se usa para mostrar la información en pantallas y en el RecyclerView.
 class Job {
+
     private var id: String = ""
     private var puesto: String = ""
     private var nombreEmpresa: String = ""
@@ -15,6 +18,7 @@ class Job {
     private var numeroTelefono: String = ""
     private var correo: String = ""
 
+    // Constructor completo para crear un empleo con todos sus datos.
     constructor(
         id: String,
         puesto: String,
@@ -41,6 +45,7 @@ class Job {
         this.correo = correo
     }
 
+    // Getters/Setters (propiedades públicas) para acceder a los campos privados.
     var ID: String
         get() = this.id
         set(value) { this.id = value }
